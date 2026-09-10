@@ -85,6 +85,7 @@
 </head>
 <body>
     <div class="container">
+        <div class="ts-brand"><img src="/static/kotsalogo.png" alt="한국교통안전공단"></div>
         <h1>아차사고 경험사례 미리보기</h1>
         
         {% if error %}
@@ -94,54 +95,53 @@
         {% else %}
         <div class="table-container">
             <table class="preview-table">
-                <tr>
-                    <th>작성일자</th>
-                    <td>{{ 작성일자 }}</td>
-                    <th>소속</th>
-                    <td>{{ department }}</td>
-                </tr>
-                <tr>
-                    <th>직책</th>
-                    <td>{{ position }}</td>
-                    <th>성명</th>
-                    <td>{{ name }}</td>
-                </tr>
-                <tr>
-                    <th>사례명</th>
-                    <td colspan="3">{{ 사례명 }}</td>
-                </tr>
-                <tr>
-                    <th>발생일시</th>
-                    <td colspan="3">{{ 발생일시 }}</td>
-                </tr>
-                <tr>
-                    <th>발생개요</th>
-                    <td colspan="3">{{ 발생개요 }}</td>
-                </tr>
-                <tr>
-                    <th>발생장소</th>
-                    <td colspan="3">{{ 발생장소 }}</td>
-                </tr>
-                <tr>
-                    <th>설비</th>
-                    <td colspan="3">{{ 설비 }}</td>
-                </tr>
-                <tr>
-                    <th>발생원인</th>
-                    <td colspan="3">{{ 발생원인 }}</td>
-                </tr>
-                <tr>
-                    <th>예상피해</th>
-                    <td colspan="3">{{ 예상피해 }}</td>
-                </tr>
-                <tr>
-                    <th>위험성추정및결정</th>
-                    <td colspan="3">{{ 위험성추정및결정 }}</td>
-                </tr>
-                <tr>
-                    <th>재발방지대책</th>
-                    <td colspan="3">{{ 재발방지대책 }}</td>
-                </tr>
+            <colgroup><col class="label-col"><col class="value-col"><col class="label-col"><col class="value-col"></colgroup>
+            <tr>
+                <th>작성일자</th>
+                <td>{{ 작성일자 }}</td>
+                <th>소속</th>
+                <td>{{ department }}</td>
+            </tr>
+            <tr>
+                <th>직책</th>
+                <td>{{ position }}</td>
+                <th>성명</th>
+                <td>{{ name }}</td>
+            </tr>
+            <tr>
+                <th>사례명</th>
+                <td>{{ 사례명 }}</td>
+                <th>발생일시</th>
+                <td>{{ 발생일시 }}</td>
+            </tr>
+            <tr>
+                <th>발생개요</th>
+                <td colspan="3">{{ 발생개요 }}</td>
+            </tr>
+            <tr>
+                <th>발생장소</th>
+                <td colspan="3">{{ 발생장소 }}</td>
+            </tr>
+            <tr>
+                <th>설비</th>
+                <td colspan="3">{{ 설비 }}</td>
+            </tr>
+            <tr>
+                <th>발생원인</th>
+                <td colspan="3">{{ 발생원인 }}</td>
+            </tr>
+            <tr>
+                <th>예상피해</th>
+                <td colspan="3">{{ 예상피해 }}</td>
+            </tr>
+            <tr>
+                <th>위험성추정및결정</th>
+                <td colspan="3">{{ 위험성추정및결정 }}</td>
+            </tr>
+            <tr>
+                <th>재발방지대책</th>
+                <td colspan="3">{{ 재발방지대책 }}</td>
+            </tr>
             </table>
         </div>
         <div class="section-title">관련 사진</div>
@@ -187,10 +187,10 @@
                 <input type="hidden" name="예상피해" value="{{ 예상피해 }}">
                 <input type="hidden" name="위험성추정및결정" value="{{ 위험성추정및결정 }}">
                 <input type="hidden" name="재발방지대책" value="{{ 재발방지대책 }}">
-                <button type="submit">최종 제출</button>
+                <button type="submit">최종 제출 및 A4 PDF 생성</button>
             </form>
         </div>
         {% endif %}
     </div>
 </body>
-</html> 
+</html>

@@ -4,7 +4,7 @@ uvicorn
 Jinja2
 requests
 openai
-fpdf
+fpdf2>=2.8.0
 python-multipart
 selenium
 pillow
