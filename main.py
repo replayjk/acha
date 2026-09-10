@@ -4,16 +4,14 @@ import hmac
 import secrets
 import sqlite3
 from datetime import datetime
-from fastapi import FastAPI, Request, Form, UploadFile, File
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
+from fastapi.responses import RedirectResponse, HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 from dotenv import load_dotenv
 import openai
 from fpdf import FPDF
 import requests
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
 from PIL import Image
 import io
 
@@ -239,6 +237,9 @@ def generate_pdf(data, timestamp):
         return None
 
 def generate_image(data, timestamp):
+    # Render에서는 브라우저 드라이버가 필요한 이미지 생성을 사용하지 않습니다.
+    return None
+    """Legacy implementation retained below for reference."""
     try:
         # 이미지 저장 디렉토리 생성
         img_dir = "image_reports"
@@ -449,7 +450,7 @@ async def preview_case(request: Request,
         # 이미지 처리
         before_image_path = ""
         after_image_path = ""
-        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
         upload_dir = "uploads"
         os.makedirs(upload_dir, exist_ok=True)
         if before_image is not None and before_image.filename != "":
@@ -507,7 +508,7 @@ async def submit_case(
     위험성추정및결정: str = Form(...),
     재발방지대책: str = Form(...)):
     try:
-        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
         data = {
             "department": department,
             "position": position,
@@ -530,9 +531,10 @@ async def submit_case(
         # PDF 생성
         pdf_path = generate_pdf(data, timestamp)
         
-        # 이미지 생성
-        img_path = generate_image(data, timestamp)
-        
+        # 최종 제출에서는 PDF만 생성합니다. Selenium 이미지 생성은 Render의
+        # 요청 제한 시간을 초과해 502를 유발할 수 있으므로 실행하지 않습니다.
+        img_path = None
+
         if pdf_path is None:
             return RedirectResponse(url="/?error=generation_failed", status_code=303)
 
@@ -552,7 +554,7 @@ async def submit_case(
         conn.commit()
         conn.close()
 
-        return RedirectResponse(url=pdf_path, status_code=303)
+        return RedirectResponse(url=f"/download/{os.path.basename(pdf_path)}", status_code=303)
     except Exception as e:
         print(f"제출 처리 중 예외 발생: {str(e)}")
         return RedirectResponse(url="/?error=submission_failed", status_code=303)
@@ -590,3 +592,13 @@ async def admin_logout():
     response = RedirectResponse(url="/admin/login", status_code=303)
     response.delete_cookie("admin_session")
     return response
+
+@app.get("/download/{filename}")
+async def download_pdf(filename: str):
+    safe_filename = os.path.basename(filename)
+    if filename != safe_filename or not safe_filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="올바르지 않은 파일명입니다.")
+    file_path = os.path.join("pdf_reports", safe_filename)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="PDF 파일을 찾을 수 없습니다.")
+    return FileResponse(file_path, media_type="application/pdf", filename=safe_filename)
