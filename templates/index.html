@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>아차사고 사례 등록</title>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/style.css?v=20260911-2">
     <style>
         body { font-family: 'Noto Sans KR', sans-serif; }
         .button-group {
@@ -33,7 +33,7 @@
 <body>
     <div class="container">
         <h1>📝 아차사고 사례 등록</h1>
-        <div class="ts-brand"><img src="/static/kotsalogo.png" alt="한국교통안전공단"><span>아차사고 안전보고 시스템</span></div>
+        <div class="ts-brand"><img class="site-logo" src="/static/kotsalogo.png?v=20260911-2" width="180" alt="한국교통안전공단"><span>아차사고 안전보고 시스템</span></div>
         {% if error_message %}
         <div class="error-message">
             {{ error_message }}
@@ -81,7 +81,7 @@
     </div>
     <div id="progressOverlay" class="progress-overlay" hidden aria-live="polite" aria-busy="true">
         <div class="progress-card">
-            <img src="/static/kotsalogo.png" alt="">
+            <img class="progress-logo" src="/static/kotsalogo.png?v=20260911-2" width="150" alt="">
             <div class="loader-ring"></div>
             <h2>AI 보고서를 작성하고 있습니다</h2>
             <p id="progressMessage">입력 내용을 안전하게 전송하는 중입니다.</p>

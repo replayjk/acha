@@ -203,7 +203,7 @@ a:hover {
 button:hover { filter: brightness(.92); }
 button:disabled { cursor:wait; opacity:.72; }
 .ts-brand { color:#006b79; display:flex; align-items:center; justify-content:center; gap:14px; text-align:center; margin:-12px 0 28px; letter-spacing:.02em; font-weight:700; }
-.ts-brand img { width:min(240px,65%); height:58px; object-fit:contain; }
+.ts-brand img, .site-logo { width:180px !important; max-width:55% !important; height:auto !important; max-height:52px !important; object-fit:contain; }
 .admin-shortcut { display:block; text-align:center; margin-top:22px; color:#006b79; font-weight:700; }
 .error-message { background:#fff0f0; border-left:4px solid #c63c3c; padding:14px; margin-bottom:20px; }
 .api-status { display:none; }
@@ -211,7 +211,7 @@ button:disabled { cursor:wait; opacity:.72; }
 .site-header { height:68px; padding:0 max(4vw,24px); display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid #d6e2e6; }
 .site-header a { color:#00546f; text-decoration:none; font-weight:700; }
 .brand { display:flex; gap:10px; align-items:center; font-size:1.05rem; }
-.brand img { width:210px; height:48px; object-fit:contain; }
+.brand img, .header-logo { width:180px !important; max-width:45vw !important; height:auto !important; max-height:44px !important; object-fit:contain; }
 .site-header nav { display:flex; gap:22px; }
 .admin-container { width:min(1180px,92%); margin:44px auto 80px; }
 .admin-title { display:flex; justify-content:space-between; align-items:end; margin-bottom:24px; }
@@ -229,7 +229,7 @@ button:disabled { cursor:wait; opacity:.72; }
 footer { text-align:center; padding:28px; color:#718087; font-size:.85rem; }
 .login-page { min-height:100vh; display:grid; place-items:center; padding:20px; box-sizing:border-box; }
 .login-card { width:min(420px,100%); box-sizing:border-box; background:#fff; padding:42px; border-radius:18px; border-top:6px solid #007f8b; box-shadow:0 18px 50px rgba(24,67,79,.14); text-align:center; }
-.login-card>img { width:230px; max-width:90%; height:70px; object-fit:contain; margin-bottom:16px; }
+.login-card>img, .login-logo { width:190px !important; max-width:75% !important; height:auto !important; max-height:55px !important; object-fit:contain; margin-bottom:16px; }
 .login-eyebrow { display:block; color:#00828e; font-size:.72rem; font-weight:800; letter-spacing:.18em; }
 .login-card h1 { margin:8px 0; }.login-card p { color:#687980; margin-bottom:28px; }
 .login-card form { text-align:left; }.login-card label { display:block; color:#334a54; font-weight:700; margin:15px 0; }
@@ -243,7 +243,7 @@ footer { text-align:center; padding:28px; color:#718087; font-size:.85rem; }
 .progress-overlay[hidden] { display:none; }
 .progress-overlay { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px; background:rgba(5,35,45,.62); backdrop-filter:blur(5px); }
 .progress-card { width:min(440px,100%); box-sizing:border-box; background:#fff; padding:34px; border-radius:18px; text-align:center; box-shadow:0 24px 70px rgba(0,0,0,.25); }
-.progress-card>img { width:190px; height:52px; object-fit:contain; margin-bottom:12px; }
+.progress-card>img, .progress-logo { width:150px !important; max-width:55% !important; height:auto !important; max-height:44px !important; object-fit:contain; margin-bottom:12px; }
 .progress-card h2 { color:#00546f; margin:14px 0 8px; }.progress-card p { color:#536870; min-height:24px; }
 .progress-card small { display:block; color:#74848a; line-height:1.7; margin-top:16px; }
 .loader-ring { width:42px; height:42px; margin:4px auto; border:4px solid #dcebee; border-top-color:#007f8b; border-radius:50%; animation:spin .85s linear infinite; }
