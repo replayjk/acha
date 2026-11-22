@@ -1,11 +1,8 @@
 import os
-import hashlib
-import hmac
-import secrets
-import sqlite3
+import base64
 from datetime import datetime
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
-from fastapi.responses import RedirectResponse, HTMLResponse, FileResponse
+from fastapi.responses import RedirectResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 from dotenv import load_dotenv
@@ -53,69 +50,17 @@ def validate_api_key():
 # 실제 API 검증은 보고서 미리보기 요청 시 수행합니다.
 
 app = FastAPI()
-ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "kotsa")
-SESSION_SECRET = os.getenv("ADMIN_SESSION_SECRET", OPENAI_API_KEY or "kotsa-local-session")
-
-def admin_token():
-    return hmac.new(SESSION_SECRET.encode(), ADMIN_USERNAME.encode(), hashlib.sha256).hexdigest()
-
-def is_admin(request: Request):
-    supplied = request.cookies.get("admin_session", "")
-    return bool(supplied) and secrets.compare_digest(supplied, admin_token())
-
-# Create necessary directories
-os.makedirs("static", exist_ok=True)
-os.makedirs("uploads", exist_ok=True)
-os.makedirs("pdf_reports", exist_ok=True)
-os.makedirs("image_reports", exist_ok=True)
 
 # Static and template settings
 app.mount("/static", StaticFiles(directory="static"), name="static")
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
-app.mount("/pdf_reports", StaticFiles(directory="pdf_reports"), name="pdf_reports")
-app.mount("/image_reports", StaticFiles(directory="image_reports"), name="image_reports")
 templates = Jinja2Templates(directory="templates")
 
-# Database initialization
-def init_db():
-    conn = sqlite3.connect("reports.db")
-    cursor = conn.cursor()
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS cases (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            description TEXT,
-            image_path TEXT,
-            timestamp TEXT,
-            pdf_path TEXT,
-            report_image_path TEXT
-        )
-    ''')
-    existing_columns = {row[1] for row in cursor.execute("PRAGMA table_info(cases)")}
-    additional_columns = {
-        "department": "TEXT", "position": "TEXT", "reporter_name": "TEXT",
-        "report_date": "TEXT", "occurred_at": "TEXT", "before_image_path": "TEXT",
-        "after_image_path": "TEXT", "case_name": "TEXT", "overview": "TEXT",
-        "location": "TEXT", "equipment": "TEXT", "cause": "TEXT",
-        "expected_damage": "TEXT", "risk_assessment": "TEXT", "prevention": "TEXT",
-        "report_image_path": "TEXT"
-    }
-    for column, column_type in additional_columns.items():
-        if column not in existing_columns:
-            cursor.execute(f"ALTER TABLE cases ADD COLUMN {column} {column_type}")
-    conn.commit()
-    conn.close()
-init_db()
+# 개인정보 및 사례 데이터는 서버 DB에 저장하지 않습니다.
 
 # PDF generation function
 def generate_pdf(data, timestamp):
     try:
         print("A4 PDF 생성 시작")
-        pdf_dir = "pdf_reports"
-        os.makedirs(pdf_dir, exist_ok=True)
-        pdf_filename = f"{timestamp}.pdf"
-        pdf_path = os.path.join(pdf_dir, pdf_filename)
-
         font_url = "https://github.com/googlefonts/noto-cjk/raw/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf"
         font_path = "NotoSansCJKsc-Regular.otf"
         if not os.path.exists(font_path):
@@ -172,16 +117,10 @@ def generate_pdf(data, timestamp):
             pdf.multi_cell(w - 4, line_height, text, align=align)
 
         y = 27
-        # 작성자 정보: 작성일자/소속, 직책/성명
+        # 비식별 정보: 작성일자/소속
         for x, w, text, label in [
             (10, 30, "작성일자", True), (40, 70, data["작성일자"], False),
             (110, 30, "소속", True), (140, 60, data["department"], False),
-        ]:
-            table_cell(x, y, w, 10, text, label, "C")
-        y += 10
-        for x, w, text, label in [
-            (10, 30, "직책", True), (40, 70, data["position"], False),
-            (110, 30, "성명", True), (140, 60, data["name"], False),
         ]:
             table_cell(x, y, w, 10, text, label, "C")
         y += 10
@@ -224,14 +163,19 @@ def generate_pdf(data, timestamp):
         y += 9
         pdf.rect(10, y, 95, photo_height)
         pdf.rect(105, y, 95, photo_height)
-        if data["before_image_path"] and os.path.exists(data["before_image_path"].lstrip("/")):
-            pdf.image(data["before_image_path"].lstrip("/"), x=13, y=y+3, w=89, h=photo_height-6, keep_aspect_ratio=True)
-        if data["after_image_path"] and os.path.exists(data["after_image_path"].lstrip("/")):
-            pdf.image(data["after_image_path"].lstrip("/"), x=108, y=y+3, w=89, h=photo_height-6, keep_aspect_ratio=True)
+        def data_url_image(value):
+            if not value or not value.startswith("data:image/"):
+                return None
+            return io.BytesIO(base64.b64decode(value.split(",", 1)[1]))
 
-        pdf.output(pdf_path)
-        print(f"PDF 생성 완료: {pdf_path}")
-        return f"/pdf_reports/{pdf_filename}"
+        before_image = data_url_image(data.get("before_image_data"))
+        after_image = data_url_image(data.get("after_image_data"))
+        if before_image:
+            pdf.image(before_image, x=13, y=y+3, w=89, h=photo_height-6, keep_aspect_ratio=True)
+        if after_image:
+            pdf.image(after_image, x=108, y=y+3, w=89, h=photo_height-6, keep_aspect_ratio=True)
+
+        return bytes(pdf.output())
     except Exception as e:
         print(f"PDF 생성 중 예외 발생: {str(e)}")
         return None
@@ -391,18 +335,21 @@ async def index(request: Request):
 
 @app.get("/list", response_class=HTMLResponse)
 async def list_cases(request: Request):
-    conn = sqlite3.connect("reports.db")
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, description, image_path, timestamp, pdf_path, report_image_path FROM cases ORDER BY timestamp DESC")
-    cases = cursor.fetchall()
-    conn.close()
-    return templates.TemplateResponse(request, "list.html", {"cases": cases})
+    raise HTTPException(status_code=404)
+
+async def upload_to_data_url(upload: UploadFile | None):
+    if upload is None or not upload.filename:
+        return ""
+    if upload.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise ValueError("사진은 JPG, PNG 또는 WEBP 형식만 사용할 수 있습니다.")
+    content = await upload.read()
+    if len(content) > 8 * 1024 * 1024:
+        raise ValueError("사진 한 장의 최대 크기는 8MB입니다.")
+    return f"data:{upload.content_type};base64,{base64.b64encode(content).decode('ascii')}"
 
 @app.post("/preview", response_class=HTMLResponse)
 async def preview_case(request: Request,
     department: str = Form(...),
-    position: str = Form(...),
-    name: str = Form(...),
     occurred_at: str = Form(...),
     description: str = Form(...),
     before_image: UploadFile = File(None),
@@ -447,39 +394,20 @@ async def preview_case(request: Request,
             if not matched and current_key and stripped:
                 sections[current_key] = f"{sections[current_key]} {stripped}".strip()
 
-        # 이미지 처리
-        before_image_path = ""
-        after_image_path = ""
-        timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
-        upload_dir = "uploads"
-        os.makedirs(upload_dir, exist_ok=True)
-        if before_image is not None and before_image.filename != "":
-            before_file_ext = before_image.filename.split(".")[-1]
-            before_file_name = f"before_{timestamp}.{before_file_ext}"
-            before_file_path = os.path.join(upload_dir, before_file_name)
-            with open(before_file_path, "wb") as f:
-                f.write(await before_image.read())
-            before_image_path = f"/uploads/{before_file_name}"
-        if after_image is not None and after_image.filename != "":
-            after_file_ext = after_image.filename.split(".")[-1]
-            after_file_name = f"after_{timestamp}.{after_file_ext}"
-            after_file_path = os.path.join(upload_dir, after_file_name)
-            with open(after_file_path, "wb") as f:
-                f.write(await after_image.read())
-            after_image_path = f"/uploads/{after_file_name}"
+        # 사진은 서버에 저장하지 않고 이 요청의 메모리에서만 인코딩합니다.
+        before_image_data = await upload_to_data_url(before_image)
+        after_image_data = await upload_to_data_url(after_image)
 
         # 오늘 날짜를 작성일자로 자동 입력
         today_str = datetime.now().strftime("%Y.%m.%d")
 
         return templates.TemplateResponse(request, "preview.html", {
             "department": department,
-            "position": position,
-            "name": name,
             "작성일자": today_str,
             "발생일시": format_korean_datetime(occurred_at),
             "description": description,
-            "before_image_path": before_image_path,
-            "after_image_path": after_image_path,
+            "before_image_data": before_image_data,
+            "after_image_data": after_image_data,
             **sections
         })
 
@@ -489,15 +417,13 @@ async def preview_case(request: Request,
             "error": f"미리보기 생성 중 오류가 발생했습니다: {str(e)}"
         })
 
-@app.post("/submit", response_class=RedirectResponse)
+@app.post("/submit")
 async def submit_case(
     department: str = Form(...),
-    position: str = Form(...),
-    name: str = Form(...),
     작성일자: str = Form(...),
     description: str = Form(...),
-    before_image_path: str = Form(""),
-    after_image_path: str = Form(""),
+    before_image_data: str = Form(""),
+    after_image_data: str = Form(""),
     사례명: str = Form(...),
     발생일시: str = Form(...),
     발생개요: str = Form(...),
@@ -511,12 +437,10 @@ async def submit_case(
         timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
         data = {
             "department": department,
-            "position": position,
-            "name": name,
             "작성일자": 작성일자,
             "description": description,
-            "before_image_path": before_image_path,
-            "after_image_path": after_image_path,
+            "before_image_data": before_image_data,
+            "after_image_data": after_image_data,
             "사례명": 사례명,
             "발생일시": 발생일시,
             "발생개요": 발생개요,
@@ -529,76 +453,15 @@ async def submit_case(
         }
         
         # PDF 생성
-        pdf_path = generate_pdf(data, timestamp)
-        
-        # 최종 제출에서는 PDF만 생성합니다. Selenium 이미지 생성은 Render의
-        # 요청 제한 시간을 초과해 502를 유발할 수 있으므로 실행하지 않습니다.
-        img_path = None
-
-        if pdf_path is None:
-            return RedirectResponse(url="/?error=generation_failed", status_code=303)
-
-        # 데이터베이스 저장
-        conn = sqlite3.connect("reports.db")
-        cursor = conn.cursor()
-        cursor.execute('''INSERT INTO cases (
-            description, image_path, timestamp, pdf_path, department, position,
-            reporter_name, report_date, occurred_at, before_image_path, after_image_path,
-            case_name, overview, location, equipment, cause, expected_damage,
-            risk_assessment, prevention, report_image_path
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-            (description, before_image_path, timestamp, pdf_path, department, position,
-             name, 작성일자, 발생일시, before_image_path, after_image_path, 사례명,
-             발생개요, 발생장소, 설비, 발생원인, 예상피해, 위험성추정및결정,
-             재발방지대책, img_path))
-        conn.commit()
-        conn.close()
-
-        return RedirectResponse(url=f"/download/{os.path.basename(pdf_path)}", status_code=303)
+        pdf_bytes = generate_pdf(data, timestamp)
+        if pdf_bytes is None:
+            raise RuntimeError("PDF 생성에 실패했습니다.")
+        filename = f"near_miss_{timestamp}.pdf"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     except Exception as e:
         print(f"제출 처리 중 예외 발생: {str(e)}")
-        return RedirectResponse(url="/?error=submission_failed", status_code=303)
-
-@app.get("/admin", response_class=HTMLResponse)
-async def admin_cases(request: Request):
-    if not is_admin(request):
-        return RedirectResponse(url="/admin/login", status_code=303)
-    conn = sqlite3.connect("reports.db")
-    conn.row_factory = sqlite3.Row
-    cases = conn.execute("SELECT * FROM cases ORDER BY id DESC").fetchall()
-    conn.close()
-    return templates.TemplateResponse(request, "admin.html", {"cases": cases, "admin_user": ADMIN_USERNAME})
-
-@app.get("/admin/login", response_class=HTMLResponse)
-async def admin_login_page(request: Request):
-    if is_admin(request):
-        return RedirectResponse(url="/admin", status_code=303)
-    return templates.TemplateResponse(request, "admin_login.html", {"error": None})
-
-@app.post("/admin/login", response_class=HTMLResponse)
-async def admin_login(request: Request, username: str = Form(...), password: str = Form(...)):
-    valid_user = secrets.compare_digest(username, ADMIN_USERNAME)
-    valid_password = secrets.compare_digest(password, ADMIN_PASSWORD)
-    if not (valid_user and valid_password):
-        return templates.TemplateResponse(
-            request, "admin_login.html", {"error": "아이디 또는 비밀번호가 올바르지 않습니다."}, status_code=401
-        )
-    response = RedirectResponse(url="/admin", status_code=303)
-    response.set_cookie("admin_session", admin_token(), httponly=True, samesite="lax", max_age=28800)
-    return response
-
-@app.get("/admin/logout")
-async def admin_logout():
-    response = RedirectResponse(url="/admin/login", status_code=303)
-    response.delete_cookie("admin_session")
-    return response
-
-@app.get("/download/{filename}")
-async def download_pdf(filename: str):
-    safe_filename = os.path.basename(filename)
-    if filename != safe_filename or not safe_filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="올바르지 않은 파일명입니다.")
-    file_path = os.path.join("pdf_reports", safe_filename)
-    if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="PDF 파일을 찾을 수 없습니다.")
-    return FileResponse(file_path, media_type="application/pdf", filename=safe_filename)
+        raise HTTPException(status_code=500, detail="PDF 생성에 실패했습니다.")

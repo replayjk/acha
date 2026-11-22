@@ -103,12 +103,6 @@
                 <td>{{ department }}</td>
             </tr>
             <tr>
-                <th>직책</th>
-                <td>{{ position }}</td>
-                <th>성명</th>
-                <td>{{ name }}</td>
-            </tr>
-            <tr>
                 <th>사례명</th>
                 <td>{{ 사례명 }}</td>
                 <th>발생일시</th>
@@ -153,15 +147,15 @@
                 </tr>
                 <tr>
                     <td>
-                        {% if before_image_path %}
-                            <img src="{{ before_image_path }}" class="photo-img" alt="개선 전 사진">
+                        {% if before_image_data %}
+                            <img src="{{ before_image_data }}" class="photo-img" alt="개선 전 사진">
                         {% else %}
                             <span class="photo-label">(없음)</span>
                         {% endif %}
                     </td>
                     <td>
-                        {% if after_image_path %}
-                            <img src="{{ after_image_path }}" class="photo-img" alt="개선 후 사진">
+                        {% if after_image_data %}
+                            <img src="{{ after_image_data }}" class="photo-img" alt="개선 후 사진">
                         {% else %}
                             <span class="photo-label">(없음)</span>
                         {% endif %}
@@ -172,12 +166,10 @@
         <div class="button-group">
             <form id="finalSubmitForm" action="/submit" method="post" enctype="multipart/form-data">
                 <input type="hidden" name="department" value="{{ department }}">
-                <input type="hidden" name="position" value="{{ position }}">
-                <input type="hidden" name="name" value="{{ name }}">
                 <input type="hidden" name="작성일자" value="{{ 작성일자 }}">
                 <input type="hidden" name="description" value="{{ description }}">
-                <input type="hidden" name="before_image_path" value="{{ before_image_path }}">
-                <input type="hidden" name="after_image_path" value="{{ after_image_path }}">
+                <input type="hidden" name="before_image_data" value="{{ before_image_data }}">
+                <input type="hidden" name="after_image_data" value="{{ after_image_data }}">
                 <input type="hidden" name="사례명" value="{{ 사례명 }}">
                 <input type="hidden" name="발생일시" value="{{ 발생일시 }}">
                 <input type="hidden" name="발생개요" value="{{ 발생개요 }}">

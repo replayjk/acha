@@ -206,6 +206,8 @@ button:disabled { cursor:wait; opacity:.72; }
 .ts-brand img, .site-logo { width:180px !important; max-width:55% !important; height:auto !important; max-height:52px !important; object-fit:contain; }
 .admin-shortcut { display:block; text-align:center; margin-top:22px; color:#006b79; font-weight:700; }
 .error-message { background:#fff0f0; border-left:4px solid #c63c3c; padding:14px; margin-bottom:20px; }
+.privacy-notice { display:grid; gap:5px; margin:0 0 22px; padding:13px 15px; border:1px solid #cfe3e7; border-radius:9px; background:#f2fafb; color:#38565f; font-size:13px; line-height:1.55; }
+.privacy-notice strong { color:#006c7a; }
 .api-status { display:none; }
 
 .site-header { height:68px; padding:0 max(4vw,24px); display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid #d6e2e6; }
