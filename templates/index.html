@@ -89,11 +89,58 @@
       const overlay = document.getElementById('progressOverlay');
       const message = document.getElementById('progressMessage');
       const bar = document.getElementById('progressBar');
-      form.addEventListener('submit', () => {
+      async function resizePhoto(input) {
+        const file = input.files[0];
+        if (!file) return;
+        if (file.size <= 700 * 1024 && /^(image\/jpeg|image\/png|image\/webp)$/.test(file.type)) return;
+
+        const url = URL.createObjectURL(file);
+        try {
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          let scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+          for (let attempt = 0; attempt < 6; attempt++, scale *= 0.75) {
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            const ctx = canvas.getContext('2d', { alpha: false });
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+            if (jpeg && jpeg.size <= 700 * 1024) {
+              const files = new DataTransfer();
+              files.items.add(new File([jpeg], 'photo.jpg', { type: 'image/jpeg' }));
+              input.files = files.files;
+              return;
+            }
+          }
+          throw new Error('Photo compression failed');
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton.disabled) return;
         overlay.hidden = false;
         document.body.classList.add('is-processing');
-        const submitButton = form.querySelector('button[type="submit"]');
         submitButton.disabled = true;
+        message.textContent = '첨부 사진의 용량을 확인하고 있습니다.';
+        try {
+          for (const input of form.querySelectorAll('input[type="file"]')) {
+            await resizePhoto(input);
+          }
+        } catch {
+          overlay.hidden = true;
+          document.body.classList.remove('is-processing');
+          submitButton.disabled = false;
+          alert('첨부 사진을 변환하지 못했습니다. JPG 또는 PNG 사진으로 바꿔 다시 시도해주세요.');
+          return;
+        }
         const stages = [
           [8, '입력 내용을 안전하게 전송하는 중입니다.', '18%'],
           [2500, 'AI가 사례 내용을 분석하고 있습니다.', '42%'],
@@ -102,6 +149,7 @@
           [22000, '마무리 중입니다. 잠시만 기다려주세요.', '94%']
         ];
         stages.forEach(([delay, text, width]) => setTimeout(() => { message.textContent = text; bar.style.width = width; }, delay));
+        form.submit();
       });
     </script>
 </body>

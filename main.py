@@ -342,7 +342,7 @@ async def upload_to_data_url(upload: UploadFile | None):
         return ""
     if upload.content_type not in {"image/jpeg", "image/png", "image/webp"}:
         raise ValueError("사진은 JPG, PNG 또는 WEBP 형식만 사용할 수 있습니다.")
-    content = await upload.read()
+    content = await upload.read(8 * 1024 * 1024 + 1)
     if len(content) > 8 * 1024 * 1024:
         raise ValueError("사진 한 장의 최대 크기는 8MB입니다.")
     return f"data:{upload.content_type};base64,{base64.b64encode(content).decode('ascii')}"
@@ -354,6 +354,14 @@ async def preview_case(request: Request,
     description: str = Form(...),
     before_image: UploadFile = File(None),
     after_image: UploadFile = File(None)):
+    try:
+        before_image_data = await upload_to_data_url(before_image)
+        after_image_data = await upload_to_data_url(after_image)
+    except ValueError as error:
+        return templates.TemplateResponse(
+            request, "preview.html", {"error": str(error)}, status_code=400
+        )
+
     try:
         if not OPENAI_API_KEY:
             return templates.TemplateResponse(request, "preview.html", {
@@ -393,8 +401,6 @@ async def preview_case(request: Request,
                 sections[current_key] = f"{sections[current_key]} {stripped}".strip()
 
         # 사진은 서버에 저장하지 않고 이 요청의 메모리에서만 인코딩합니다.
-        before_image_data = await upload_to_data_url(before_image)
-        after_image_data = await upload_to_data_url(after_image)
 
         # 오늘 날짜를 작성일자로 자동 입력
         today_str = datetime.now().strftime("%Y.%m.%d")
