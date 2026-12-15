@@ -4,6 +4,7 @@ from datetime import datetime
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
 from fastapi.responses import RedirectResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
+from fastapi.routing import APIRoute
 from starlette.templating import Jinja2Templates
 from dotenv import load_dotenv
 import openai
@@ -35,6 +36,23 @@ def format_korean_datetime(value: str):
         return value.replace("T", " ") if value else value
 
 app = FastAPI()
+
+
+class ReportFormRoute(APIRoute):
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+        if self.path != "/submit":
+            return handle
+
+        async def parse_report_form(request: Request):
+            # An 8 MiB photo occupies about 10.7 MiB as a base64 data URL.
+            await request.form(max_part_size=12 * 1024 * 1024, max_fields=20, max_files=0)
+            return await handle(request)
+
+        return parse_report_form
+
+
+app.router.route_class = ReportFormRoute
 
 # Static and template settings
 app.mount("/static", StaticFiles(directory="static"), name="static")
