@@ -16,6 +16,9 @@ load_dotenv()
 
 # 환경변수 확인 및 설정
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "").strip()
+if OPENAI_MODEL in {"", "gpt-4", "gpt-3.5-turbo"}:
+    OPENAI_MODEL = "gpt-5.4-mini"
 if not OPENAI_API_KEY:
     print("OPENAI_API_KEY가 설정되지 않았습니다.")
 else:
@@ -30,24 +33,6 @@ def format_korean_datetime(value: str):
         return f"{parsed.year}년 {parsed.month}월 {parsed.day}일 {parsed.hour}시{minute}"
     except (TypeError, ValueError):
         return value.replace("T", " ") if value else value
-
-# API Key 검증 함수 (openai 1.x 방식)
-def validate_api_key():
-    try:
-        if not OPENAI_API_KEY:
-            return False, "API Key가 설정되지 않았습니다."
-        response = openai.chat.completions.create(
-            model="gpt-3.5-turbo",
-            messages=[{"role": "user", "content": "test"}],
-            max_tokens=5
-        )
-        return True, "API Key가 유효합니다."
-    except openai.AuthenticationError:
-        return False, "API Key가 유효하지 않습니다."
-    except Exception as e:
-        return False, f"API Key 검증 중 오류 발생: {str(e)}"
-
-# 실제 API 검증은 보고서 미리보기 요청 시 수행합니다.
 
 app = FastAPI()
 
@@ -326,11 +311,8 @@ async def index(request: Request):
     elif error == 'submission_failed':
         error_message = "제출 처리 중 오류가 발생했습니다. 다시 시도해주세요."
     
-    # API Key 상태 확인
-    is_valid, message = validate_api_key()
     return templates.TemplateResponse(request, "index.html", {
-        "error_message": error_message,
-        "api_key_valid": is_valid
+        "error_message": error_message
     })
 
 @app.get("/list", response_class=HTMLResponse)
@@ -355,17 +337,14 @@ async def preview_case(request: Request,
     before_image: UploadFile = File(None),
     after_image: UploadFile = File(None)):
     try:
-        # API Key 검증
-        is_valid, message = validate_api_key()
-        if not is_valid:
+        if not OPENAI_API_KEY:
             return templates.TemplateResponse(request, "preview.html", {
-                "error": f"OpenAI API Key 검증 실패: {message}"
+                "error": "서버에 OpenAI API 키가 설정되지 않았습니다."
             })
 
-        # GPT-4를 사용하여 필드 자동 채우기 (openai 1.x 방식)
         print("OpenAI API 호출 중...")
         response = openai.chat.completions.create(
-            model="gpt-4",
+            model=OPENAI_MODEL,
             messages=[
                 {"role": "system", "content": """너는 한국교통안전공단의 아차사고 사례보고서를 작성하는 전문가입니다.
 입력된 사실을 바탕으로 기존 공단 보고서처럼 구체적이고 자연스러운 공문서형 문장으로 작성하세요.
@@ -374,8 +353,9 @@ async def preview_case(request: Request,
 입력에 없는 구체적인 인명, 수치, 피해 발생 사실은 임의로 만들지 말고, 예상 가능한 위험은 신중한 표현으로 기술하세요."""},
                 {"role": "user", "content": f"발생일시: {format_korean_datetime(occurred_at)}\n사고 내용: {description}\n\n아래 제목을 정확히 유지하여 작성하세요:\n사례명:\n발생개요:\n발생장소:\n설비:\n발생원인:\n예상피해:\n위험성추정및결정:\n재발방지대책:"}
             ],
-            max_tokens=700,
-            temperature=0.3
+            max_completion_tokens=1800,
+            store=False,
+            timeout=45.0,
         )
         print("OpenAI API 호출 성공")
 
@@ -412,9 +392,15 @@ async def preview_case(request: Request,
         })
 
     except Exception as e:
-        print(f"미리보기 생성 중 예외 발생: {str(e)}")
+        print(f"미리보기 생성 실패: {type(e).__name__}")
+        if isinstance(e, openai.AuthenticationError):
+            error = "OpenAI API 인증에 실패했습니다. 서버의 API 키를 확인해주세요."
+        elif isinstance(e, (openai.NotFoundError, openai.PermissionDeniedError)):
+            error = "보고서 작성 모델을 사용할 수 없습니다. 서버의 모델 설정과 접근 권한을 확인해주세요."
+        else:
+            error = "미리보기를 생성하지 못했습니다. 잠시 후 다시 시도해주세요."
         return templates.TemplateResponse(request, "preview.html", {
-            "error": f"미리보기 생성 중 오류가 발생했습니다: {str(e)}"
+            "error": error
         })
 
 @app.post("/submit")
