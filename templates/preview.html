@@ -182,6 +182,11 @@
                 <button type="submit">최종 제출 및 A4 PDF 생성</button>
             </form>
         </div>
+        <p id="pdfStatus" role="status" hidden></p>
+        <div id="pdfActions" hidden>
+            <a id="pdfDownload">PDF 다시 다운로드</a>
+            · <a href="/">새 사례 작성</a>
+        </div>
         {% endif %}
     </div>
     <div id="pdfProgressOverlay" class="progress-overlay" hidden aria-live="polite" aria-busy="true">
@@ -196,15 +201,52 @@
     <script>
       const finalForm = document.getElementById('finalSubmitForm');
       if (finalForm) {
-        finalForm.addEventListener('submit', () => {
+        const status = document.getElementById('pdfStatus');
+        const actions = document.getElementById('pdfActions');
+        const download = document.getElementById('pdfDownload');
+        let pdfUrl;
+        finalForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
           const overlay = document.getElementById('pdfProgressOverlay');
           const message = document.getElementById('pdfProgressMessage');
           const bar = document.getElementById('pdfProgressBar');
           overlay.hidden = false;
           document.body.classList.add('is-processing');
-          finalForm.querySelector('button[type="submit"]').disabled = true;
-          [[10,'보고서 내용을 확인하는 중입니다.','22%'],[1200,'A4 문서에 표와 내용을 배치하고 있습니다.','52%'],[3200,'한글 글꼴과 사진을 PDF에 적용하고 있습니다.','76%'],[6500,'다운로드 파일을 마무리하고 있습니다.','92%']]
-            .forEach(([delay,text,width]) => setTimeout(() => { message.textContent=text; bar.style.width=width; }, delay));
+          const button = finalForm.querySelector('button[type="submit"]');
+          button.disabled = true;
+          status.hidden = true;
+          actions.hidden = true;
+          message.textContent = '보고서를 PDF로 변환하는 중입니다.';
+          bar.style.width = '25%';
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 90000);
+          try {
+            const response = await fetch(finalForm.action, {
+              method: 'POST',
+              body: new FormData(finalForm),
+              signal: controller.signal,
+            });
+            if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/pdf')) {
+              throw new Error('Invalid PDF response');
+            }
+            const pdf = await response.blob();
+            if (!pdf.size) throw new Error('Empty PDF');
+            if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+            pdfUrl = URL.createObjectURL(pdf);
+            download.href = pdfUrl;
+            download.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'near-miss-report.pdf';
+            actions.hidden = false;
+            status.textContent = 'A4 PDF가 준비되었습니다. 다운로드가 시작되지 않으면 아래 링크를 눌러주세요.';
+            download.click();
+          } catch {
+            status.textContent = 'PDF를 내려받지 못했습니다. 최종 제출 버튼을 다시 눌러주세요.';
+          } finally {
+            clearTimeout(timeout);
+            overlay.hidden = true;
+            document.body.classList.remove('is-processing');
+            button.disabled = false;
+            status.hidden = false;
+          }
         });
       }
       window.addEventListener('pageshow', () => {
